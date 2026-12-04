@@ -1,0 +1,28 @@
+{
+  "bm25": {
+    "k1": 1.4,
+    "b": 0.65
+  },
+  "rrf_k": 30,
+  "channel_weights": {
+    "lexical_bm25": 0.45,
+    "load_cosine": 0.35,
+    "dimension_fit": 0.20
+  },
+  "ips_propensity": {
+    "decay_power": 0.72,
+    "min_propensity": 0.12,
+    "max_boost_cap": 3.2
+  },
+  "quantile_calibration": {
+    "enabled": true,
+    "blend_rrf_weight": 0.65,
+    "blend_quantile_weight": 0.35
+  },
+  "batch_embedding_dim": 24,
+  "dimension_tolerance_mm": {
+    "bore_mm": 0.05,
+    "outer_mm": 0.5,
+    "width_mm": 0.5
+  }
+}

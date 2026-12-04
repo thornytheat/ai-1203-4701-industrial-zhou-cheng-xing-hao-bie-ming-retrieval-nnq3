@@ -1,0 +1,36 @@
+{
+  "engine_code_version": "bas-2026.12.1",
+  "default_standard_family": "ISO",
+  "supported_standards": ["ISO", "DIN", "JIS", "GB"],
+  "suffix_categories": {
+    "seal": ["2RS", "2RS1", "2RSR", "DDU", "LLU", "RZ", "2RZ", "ZZ", "2Z", "VV"],
+    "clearance": ["C2", "CN", "C3", "C4", "C5", "CM"],
+    "cage": ["E", "ECP", "ECJ", "EM", "M", "TN9", "TVP2", "J", "W33"],
+    "precision": ["P0", "P6", "P5", "P4", "ABEC7", "SP", "UP"]
+  },
+  "scene_policies": {
+    "high_temp_kiln": {
+      "min_temp_c": 160,
+      "forbidden_seals": ["2RS", "2RS1", "2RSR", "DDU", "LLU"],
+      "forbidden_cages": ["TN9", "TVP2", "ECP"],
+      "required_min_clearance": "C3"
+    },
+    "spindle_precision": {
+      "min_precision_rank": 3,
+      "forbidden_clearances": ["C4", "C5"],
+      "forbidden_seals": ["2RS", "2RS1", "2RSR"]
+    },
+    "general_motor": {
+      "min_temp_c": 100,
+      "forbidden_seals": [],
+      "forbidden_cages": [],
+      "required_min_clearance": "CN"
+    }
+  },
+  "standard_authority_rank": {
+    "ISO": 4,
+    "DIN": 3,
+    "JIS": 2,
+    "GB": 1
+  }
+}

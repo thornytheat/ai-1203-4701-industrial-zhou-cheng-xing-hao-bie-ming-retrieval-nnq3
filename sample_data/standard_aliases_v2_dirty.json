@@ -1,0 +1,52 @@
+{
+  "overlapping_version": {
+    "family": "ISO_MULTI_STD",
+    "version_tag": "lex-2026.02-overlap",
+    "effective_from": "2026-05-15T00:00:00Z",
+    "effective_to": "2026-10-01T00:00:00Z",
+    "author": "regional-buyer",
+    "entries": [
+      {"alias_token": "2RSR", "canonical_token": "2Z", "standard": "DIN", "category": "seal"}
+    ]
+  },
+  "valid_next_version": {
+    "family": "ISO_MULTI_STD",
+    "version_tag": "lex-2026.07",
+    "effective_from": "2026-07-01T00:00:00Z",
+    "effective_to": "2027-01-01T00:00:00Z",
+    "author": "standards-desk",
+    "entries": [
+      {"alias_token": "2RSR", "canonical_token": "2RS1", "standard": "DIN", "category": "seal"},
+      {"alias_token": "DDU", "canonical_token": "2RS1", "standard": "JIS", "category": "seal"},
+      {"alias_token": "ZZ", "canonical_token": "2Z", "standard": "JIS", "category": "seal"},
+      {"alias_token": "HT200", "canonical_token": "C3HT", "standard": "ISO", "category": "clearance"},
+      {"alias_token": "TVP2", "canonical_token": "ECP", "standard": "DIN", "category": "cage"},
+      {"alias_token": "M1", "canonical_token": "EM", "standard": "DIN", "category": "cage"}
+    ]
+  },
+  "cyclic_rewrite_rules": [
+    {"alias_token": "2RSR", "canonical_token": "DDU", "standard": "DIN", "category": "seal"},
+    {"alias_token": "DDU", "canonical_token": "LLU", "standard": "JIS", "category": "seal"},
+    {"alias_token": "LLU", "canonical_token": "2RSR", "standard": "JIS", "category": "seal"}
+  ],
+  "conflicting_banned_swaps": [
+    {
+      "source_code": "NU208EM/C3",
+      "target_code": "NU208ECP/C3",
+      "scene": "high_temp_kiln",
+      "decision": "ALLOW",
+      "max_temp_c": 150,
+      "standard": "GB",
+      "reason": "Regional warehouse note claimed temporary swap acceptable"
+    },
+    {
+      "source_code": "NU208EM/C3",
+      "target_code": "NU208ECP/C3",
+      "scene": "high_temp_kiln",
+      "decision": "BLOCK",
+      "max_temp_c": 120,
+      "standard": "ISO",
+      "reason": "ISO thermal limit forbids polyamide cage ECP in >120C kiln zone"
+    }
+  ]
+}

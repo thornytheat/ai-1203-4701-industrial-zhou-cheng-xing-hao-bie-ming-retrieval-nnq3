@@ -1,0 +1,55 @@
+{
+  "family": "ISO_MULTI_STD",
+  "version_tag": "lex-2026.01",
+  "effective_from": "2026-01-01T00:00:00Z",
+  "effective_to": "2026-07-01T00:00:00Z",
+  "author": "standards-desk",
+  "entries": [
+    {"alias_token": "2RSR", "canonical_token": "2RS1", "standard": "DIN", "category": "seal"},
+    {"alias_token": "DDU", "canonical_token": "2RS1", "standard": "JIS", "category": "seal"},
+    {"alias_token": "LLU", "canonical_token": "2RS1", "standard": "JIS", "category": "seal"},
+    {"alias_token": "2RS", "canonical_token": "2RS1", "standard": "GB", "category": "seal"},
+    {"alias_token": "ZZ", "canonical_token": "2Z", "standard": "JIS", "category": "seal"},
+    {"alias_token": "TVP2", "canonical_token": "ECP", "standard": "DIN", "category": "cage"},
+    {"alias_token": "ET2X", "canonical_token": "ECP", "standard": "JIS", "category": "cage"},
+    {"alias_token": "M1", "canonical_token": "EM", "standard": "DIN", "category": "cage"},
+    {"alias_token": "E1", "canonical_token": "E", "standard": "DIN", "category": "cage"},
+    {"alias_token": "EAE4", "canonical_token": "E", "standard": "JIS", "category": "cage"},
+    {"alias_token": "CM", "canonical_token": "C3", "standard": "JIS", "category": "clearance"},
+    {"alias_token": "180205", "canonical_token": "6205-2RS1", "standard": "GB", "category": "series"},
+    {"alias_token": "80205", "canonical_token": "6205-2Z", "standard": "GB", "category": "series"},
+    {"alias_token": "32208", "canonical_token": "NU208", "standard": "GB", "category": "series"},
+    {"alias_token": "53512", "canonical_token": "22212", "standard": "GB", "category": "series"},
+    {"alias_token": "36110", "canonical_token": "7010C", "standard": "GB", "category": "series"},
+    {"alias_token": "7207E", "canonical_token": "30207", "standard": "GB", "category": "series"}
+  ],
+  "banned_swaps": [
+    {
+      "source_code": "22212E/C3",
+      "target_code": "22212EK/C3",
+      "scene": "general_motor",
+      "decision": "BLOCK",
+      "max_temp_c": 200,
+      "standard": "ISO",
+      "reason": "Tapered bore (K) cannot replace cylindrical bore shaft directly without adapter sleeve"
+    },
+    {
+      "source_code": "7010C/P4",
+      "target_code": "7010C/P0",
+      "scene": "spindle_precision",
+      "decision": "BLOCK",
+      "max_temp_c": 120,
+      "standard": "JIS",
+      "reason": "Downgrading precision P4 to P0 violates CNC spindle runout tolerance"
+    },
+    {
+      "source_code": "NU208EM/C3",
+      "target_code": "NU208ECP/C3",
+      "scene": "high_temp_kiln",
+      "decision": "BLOCK",
+      "max_temp_c": 120,
+      "standard": "DIN",
+      "reason": "Polyamide cage ECP softens above 120C in kiln drive end"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+services:
+  bearing-alias-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "18320:8000"
+    environment:
+      BEARING_DB_PATH: /app/data/bearing_ledger.sqlite3
+      BEARING_AUDIT_DIR: /app/data/audit_snapshots
+      BEARING_CONFIG_DIR: /app/configs
+      BEARING_HOST: 0.0.0.0
+      BEARING_PORT: "8000"
+    volumes:
+      - bearing_state:/app/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  bearing_state:

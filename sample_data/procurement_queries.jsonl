@@ -1,0 +1,5 @@
+{"query_id": "PQ-01", "raw_query": "６２０５－２ＲＳＲ／Ｃ３ ⚙️", "scene": "general_motor", "required_bore_mm": 25.0, "required_dynamic_kn": 14.0}
+{"query_id": "PQ-02", "raw_query": "NU208E-TVP2-C3 高温窑炉", "scene": "high_temp_kiln", "required_bore_mm": 40.0, "required_dynamic_kn": 54.0}
+{"query_id": "PQ-03", "raw_query": "36110P4 主轴精磨", "scene": "spindle_precision", "required_bore_mm": 50.0, "required_dynamic_kn": 26.0}
+{"query_id": "PQ-04", "raw_query": "99999-UNKNOWN-XYZ", "scene": "general_motor", "required_bore_mm": 999.0, "required_dynamic_kn": 500.0}
+{"query_id": "PQ-05", "raw_query": "５３５１２／Ｃ３  e\u0301quiv", "scene": "general_motor", "required_bore_mm": 60.0, "required_dynamic_kn": 150.0}

@@ -1,0 +1,14 @@
+[build-system]
+requires = []
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bearing-alias-search"
+version = "1.0.0"
+description = "Industrial rolling-bearing alias rewrite, lexicon versioning, and banned-swap guarded retrieval engine"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+bearing-alias-search = "bearing_alias_search.cli:main"
