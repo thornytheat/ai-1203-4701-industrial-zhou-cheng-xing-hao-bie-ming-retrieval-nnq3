@@ -1,0 +1,12 @@
+[
+  {"sku_id": "BRG-6205-2RS1-C3", "canonical_code": "6205-2RS1/C3", "on_hand_qty": 6},
+  {"sku_id": "BRG-6205-2Z-C3-HT", "canonical_code": "6205-2Z/C3HT", "on_hand_qty": 4},
+  {"sku_id": "BRG-NU208-ECP-C3", "canonical_code": "NU208ECP/C3", "on_hand_qty": 5},
+  {"sku_id": "BRG-NU208-EM-C3", "canonical_code": "NU208EM/C3", "on_hand_qty": 3},
+  {"sku_id": "BRG-22212-E-C3", "canonical_code": "22212E/C3", "on_hand_qty": 4},
+  {"sku_id": "BRG-7010C-P4", "canonical_code": "7010C/P4", "on_hand_qty": 2},
+  {"sku_id": "BRG-7010C-P0-GEN", "canonical_code": "7010C/P0", "on_hand_qty": 5},
+  {"sku_id": "BRG-30207-J2-Q", "canonical_code": "30207J2/Q", "on_hand_qty": 4},
+  {"sku_id": "BRG-6310-2Z-C4", "canonical_code": "6310-2Z/C4", "on_hand_qty": 3},
+  {"sku_id": "BRG-22212-E-K-C3", "canonical_code": "22212EK/C3", "on_hand_qty": 2}
+]

@@ -11,6 +11,12 @@ from bearing_alias_search.banned_swap_gate.service import BannedSwapGateService
 from bearing_alias_search.bearing_inverted.contracts import RetrievalSpecRequest
 from bearing_alias_search.bearing_inverted.service import BearingInvertedService
 from bearing_alias_search.catalog_db import BearingCatalogDB
+from bearing_alias_search.inquiry_allocation.contracts import (
+    AllocationPlan,
+    InquiryLineSpec,
+    WithdrawalReceipt,
+)
+from bearing_alias_search.inquiry_allocation.service import InquiryAllocationService
 from bearing_alias_search.iso_code_lexer.service import IsoCodeLexerService
 from bearing_alias_search.load_compat_scorer.service import LoadCompatScorerService
 from bearing_alias_search.query_trace_audit.service import QueryTraceAuditService
@@ -45,6 +51,8 @@ class BearingSearchPipeline:
         self.scorer = LoadCompatScorerService(self.scoring_policy)
         self.gate = BannedSwapGateService(self.db, self.standards_matrix)
         self.audit = QueryTraceAuditService(self.db, self.audit_dir)
+        bore_tol = float((self.scoring_policy.get("dimension_tolerance_mm") or {}).get("bore_mm", 0.05))
+        self.allocator = InquiryAllocationService(self.db, bore_tol_mm=bore_tol)
 
     def seed_from_directory(self, sample_dir: str | Path) -> dict[str, Any]:
         sample_root = Path(sample_dir)
@@ -244,3 +252,95 @@ class BearingSearchPipeline:
             "cache_diagnostics": self.rewriter.cache_diagnostics(),
             "conflict_count": len(self.gate.list_conflicts()),
         }
+
+    # ------------------------------------------------------------ M8: allocation
+    def _line_search_callback(self, sheet_id: str) -> Any:
+        """Return a callback that runs the full search pipeline for one inquiry line."""
+
+        def _search(line: InquiryLineSpec) -> dict[str, Any]:
+            return self.search_query(
+                raw_query=line.raw_query,
+                scene=line.scene,
+                required_bore_mm=line.required_bore_mm,
+                required_dynamic_kn=line.required_dynamic_kn,
+                top_k=line.top_k,
+                query_id=f"{sheet_id}:{line.line_id}",
+            )
+
+        return _search
+
+    @staticmethod
+    def _coerce_lines(payload_lines: list[dict[str, Any]]) -> list[InquiryLineSpec]:
+        specs: list[InquiryLineSpec] = []
+        for item in payload_lines:
+            specs.append(
+                InquiryLineSpec(
+                    line_id=str(item["line_id"]),
+                    raw_query=str(item["raw_query"]),
+                    scene=str(item.get("scene", "general_motor")),
+                    required_bore_mm=item.get("required_bore_mm"),
+                    required_dynamic_kn=item.get("required_dynamic_kn"),
+                    quantity=int(item.get("quantity", 1)),
+                    top_k=int(item.get("top_k", 8)),
+                )
+            )
+        return specs
+
+    def sync_inventory(self, inventory_rows: list[dict[str, Any]]) -> dict[str, Any]:
+        """Upsert on-hand stock levels for catalog SKUs (reserved quantities are preserved)."""
+        results = []
+        for row in inventory_rows:
+            sku = self.allocator.upsert_inventory(
+                sku_id=str(row["sku_id"]),
+                canonical_code=str(row.get("canonical_code", row["sku_id"])),
+                on_hand_qty=int(row["on_hand_qty"]),
+            )
+            results.append(sku.to_dict())
+        return {"inventory_count": len(results), "inventory": results}
+
+    def allocate_sheet(
+        self,
+        sheet_id: str,
+        payload_lines: list[dict[str, Any]],
+        full_rebuild: bool = False,
+    ) -> AllocationPlan:
+        """Compute a confirmable whole-sheet allocation from gate-approved recommendations."""
+        lines = self._coerce_lines(payload_lines)
+        return self.allocator.compute_plan(
+            sheet_id=sheet_id,
+            lines=lines,
+            search=self._line_search_callback(sheet_id),
+            full_rebuild=full_rebuild,
+        )
+
+    def get_allocation(self, sheet_id: str) -> AllocationPlan:
+        return self.allocator.get_plan(sheet_id)
+
+    def confirm_allocation(self, sheet_id: str, expected_revision: int | None = None) -> AllocationPlan:
+        return self.allocator.confirm_sheet(sheet_id, expected_revision=expected_revision)
+
+    def register_supplier_withdrawal(
+        self,
+        withdrawal_id: str,
+        sku_id: str,
+        withdrawn_qty: int,
+        reason: str,
+        sheet_id: str = "",
+        recompute: bool = True,
+    ) -> WithdrawalReceipt:
+        """Record a late supplier withdrawal, invalidate pending holds, and optionally recompute."""
+        search = self._line_search_callback(sheet_id) if (recompute and sheet_id) else None
+        return self.allocator.register_withdrawal(
+            withdrawal_id=withdrawal_id,
+            sku_id=sku_id,
+            withdrawn_qty=withdrawn_qty,
+            reason=reason,
+            sheet_id=sheet_id,
+            search=search,
+        )
+
+    def recompute_sheet(self, sheet_id: str) -> AllocationPlan:
+        return self.allocator.recompute_after_invalidation(
+            sheet_id=sheet_id,
+            search=self._line_search_callback(sheet_id),
+        )

@@ -15,6 +15,7 @@
 | M5 | 载荷兼容校准打分 | 动静载荷与 BM25 异构通道分位数/RRF 融合校准与 IPS 位置偏置纠偏 | `M4` | `src/bearing_alias_search/load_compat_scorer/service.py` | `tests/test_load_compat_scorer.py` |
 | M6 | 禁用代用阻断门禁 | 重复业务键规则取值冲突仲裁落库与高温/精密/锥孔代用阻断 | `M4`, `M5`, `catalog_db` | `src/bearing_alias_search/banned_swap_gate/service.py` | `tests/test_banned_swap_gate.py` |
 | M7 | 检索追溯审计账本 | 绑定生效词典版本与配置指纹的追溯记录存储与原子 JSON 快照导出 | `M2`, `M3`, `M5`, `M6`, `catalog_db` | `src/bearing_alias_search/query_trace_audit/service.py` | `tests/test_query_trace_audit.py` |
+| M8 | 整询单配货与库存占用 | 仅用禁代通过且尺寸可互换的推荐整单配货、IMMEDIATE 串行化并发占库、撤回失效与最小改动/跨行调换重算 | `M4`, `M5`, `M6`, `catalog_db` | `src/bearing_alias_search/inquiry_allocation/service.py` | `tests/test_inquiry_allocation.py`, `tests/test_allocation_http_api.py` |
 
 ## 深度陷阱登记（TRAP）
 
@@ -28,3 +29,7 @@
 | TRAP-53 | 长短查询动态 Padding 拼批编码污染有效特征导致 `batch=1` 与 `batch=8` 输出偏移 | 为每行构造显式 `valid_mask`，仅在有效槽位内均值聚合与 L2 归一化，误差 `<1e-6` | `src/bearing_alias_search/bearing_inverted/service.py:111` | `tests/test_bearing_inverted.py::TestBearingInverted::test_trap53_batch1_vs_batch8_mixed_length_exact_equivalence` |
 | TRAP-50 | BM25 与载荷余弦异构分数直接相加被单路垄断且受历史首屏位置偏置影响 | 采用分位数与 RRF 秩融合实现通道尺度不变性，叠加截断 IPS 权重纠偏尾部候选 | `src/bearing_alias_search/load_compat_scorer/service.py:94` | `tests/test_load_compat_scorer.py::TestLoadCompatScorer::test_trap50_multiplying_channel_scale_preserves_fused_ranking` |
 | TRAP-14 | 多源禁用代用规则出现重复业务键取值冲突时静默后写覆盖 | 按阻断严格度与标准权威级别确定性仲裁保留规则，冲突明细落入 `banned_swap_conflicts` 并支持导出 | `src/bearing_alias_search/banned_swap_gate/service.py:75` | `tests/test_banned_swap_gate.py::TestBannedSwapGate::test_trap14_duplicate_key_value_conflict_recorded_and_exported` |
+| TRAP-61 | 同一询单并发/重试各自占库导致同件库存被重复占用 | 计划计算放入 `BEGIN IMMEDIATE` 单写事务串行化，请求指纹命中最新计划即幂等回放，不再二次占用 | `src/bearing_alias_search/catalog_db.py:170` | `tests/test_inquiry_allocation.py::TestInquiryAllocation::test_concurrent_identical_retries_do_not_double_reserve` |
+| TRAP-62 | 供应商晚到撤回后，引用该 SKU 的待确认配货仍被当作有效 | 撤回在同一串行事务内把相关待确认行置 `INVALIDATED` 并按撤回后库存重算，撤回事件按 `withdrawal_id` 幂等 | `src/bearing_alias_search/inquiry_allocation/service.py:880` | `tests/test_inquiry_allocation.py::TestInquiryAllocation::test_withdrawal_invalidates_only_affected_pending_line_and_preserves_others` |
+| TRAP-63 | 最小改动重算误动其他待确认行，或为补缺静默双占/丢失保留量 | 默认只重算受影响行，调换在内存快照上试算且仅当严格减少缺件才落库；已确认行锁定永不参与 | `src/bearing_alias_search/inquiry_allocation/service.py:582` | `tests/test_inquiry_allocation.py::TestInquiryAllocation::test_global_swap_frees_held_sku_to_rescue_otherwise_short_line` |
+| TRAP-64 | 检索按词项重叠召回异轴径轴承，被自动当作可互换代用件 | 询单指定内径时按配置公差硬过滤，超差 SKU 记 `DIMENSION_FIT_REJECTED`，同系列优先、跨系列仅作末位并显式标记 | `src/bearing_alias_search/inquiry_allocation/service.py:283` | `tests/test_inquiry_allocation.py::TestInquiryAllocation::test_dimension_mismatched_approved_sku_rejected_for_auto_assignment` |

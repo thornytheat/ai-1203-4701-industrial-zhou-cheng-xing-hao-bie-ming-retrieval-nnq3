@@ -112,6 +112,70 @@ SCHEMA_STATEMENTS = (
         created_at TEXT NOT NULL
     )
     """,
+    # --- M8: whole-inquiry-sheet allocation state ---------------------------
+    """
+    CREATE TABLE IF NOT EXISTS bearing_inventory (
+        sku_id TEXT PRIMARY KEY,
+        canonical_code TEXT NOT NULL,
+        on_hand_qty INTEGER NOT NULL CHECK (on_hand_qty >= 0),
+        reserved_qty INTEGER NOT NULL DEFAULT 0 CHECK (reserved_qty >= 0),
+        updated_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS inquiry_sheets (
+        sheet_id TEXT PRIMARY KEY,
+        sheet_status TEXT NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 0,
+        request_fingerprint TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS inquiry_lines (
+        sheet_id TEXT NOT NULL,
+        line_id TEXT NOT NULL,
+        raw_query TEXT NOT NULL,
+        scene TEXT NOT NULL,
+        required_bore_mm REAL,
+        required_dynamic_kn REAL,
+        quantity INTEGER NOT NULL DEFAULT 1,
+        top_k INTEGER NOT NULL DEFAULT 8,
+        spec_digest TEXT NOT NULL,
+        blocked_json TEXT NOT NULL DEFAULT '[]',
+        PRIMARY KEY (sheet_id, line_id)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS inquiry_allocations (
+        allocation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sheet_id TEXT NOT NULL,
+        line_id TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        state TEXT NOT NULL,
+        sku_id TEXT NOT NULL DEFAULT '',
+        canonical_code TEXT NOT NULL DEFAULT '',
+        quantity INTEGER NOT NULL DEFAULT 0,
+        score REAL NOT NULL DEFAULT 0.0,
+        shortage_reason TEXT NOT NULL DEFAULT '',
+        recompute_reason TEXT NOT NULL DEFAULT '',
+        displaced INTEGER NOT NULL DEFAULT 0,
+        cross_series INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        UNIQUE(sheet_id, line_id, revision)
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS supplier_withdrawals (
+        withdrawal_id TEXT PRIMARY KEY,
+        sku_id TEXT NOT NULL,
+        withdrawn_qty INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        sheet_id TEXT NOT NULL DEFAULT '',
+        received_at TEXT NOT NULL
+    )
+    """,
 )
 
 
@@ -167,6 +231,40 @@ class BearingCatalogDB:
         finally:
             conn.close()
 
+    @contextmanager
+    def immediate_transaction(self, max_retries: int = 25, retry_delay: float = 0.02) -> Iterator[sqlite3.Connection]:
+        """Open an IMMEDIATE write transaction, retrying on SQLITE_BUSY so concurrent retries serialize.
+
+        BEGIN IMMEDIATE acquires the WAL write lock up front: two concurrent plan computations
+        for the same inquiry sheet can never both hold tentative reservations, which prevents
+        duplicate inventory occupation under concurrent retries.
+        """
+        import time
+
+        conn = self.connect()
+        attempts = 0
+        while True:
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                break
+            except sqlite3.OperationalError as exc:
+                if "locked" not in str(exc).lower() and "busy" not in str(exc).lower():
+                    conn.close()
+                    raise
+                attempts += 1
+                if attempts > max_retries:
+                    conn.close()
+                    raise
+                time.sleep(retry_delay * attempts)
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
     def ensure_schema(self) -> None:
         with self.transaction() as conn:
             for stmt in SCHEMA_STATEMENTS:
@@ -186,6 +284,11 @@ class BearingCatalogDB:
             "banned_swap_rules",
             "banned_swap_conflicts",
             "query_trace_records",
+            "bearing_inventory",
+            "inquiry_sheets",
+            "inquiry_lines",
+            "inquiry_allocations",
+            "supplier_withdrawals",
         )
         counts: dict[str, int] = {}
         with self.transaction() as conn:

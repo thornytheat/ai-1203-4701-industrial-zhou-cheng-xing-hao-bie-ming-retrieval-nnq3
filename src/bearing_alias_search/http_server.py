@@ -9,6 +9,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from bearing_alias_search.pipeline import BearingSearchPipeline
+from bearing_alias_search.inquiry_allocation.contracts import StaleAllocationRevisionError
 from bearing_alias_search.suffix_rewriter.contracts import RewriteCycleError
 from bearing_alias_search.synonym_ledger.contracts import OverlapConflictError, StaleRevisionError
 
@@ -22,6 +23,12 @@ ROUTE_TABLE = [
     {"method": "POST", "path": "/api/v1/query", "summary": "Execute bearing alias rewrite, retrieval, scoring, and swap gating"},
     {"method": "GET", "path": "/api/v1/audit/traces", "summary": "Read persisted query trace audit records"},
     {"method": "POST", "path": "/api/v1/audit/export", "summary": "Export atomic JSON snapshot of query audit ledger"},
+    {"method": "POST", "path": "/api/v1/inventory/sync", "summary": "Upsert on-hand bearing stock levels used by sheet allocation"},
+    {"method": "POST", "path": "/api/v1/inquiry/allocate", "summary": "Compute a confirmable whole-sheet allocation from gate-approved recommendations"},
+    {"method": "GET", "path": "/api/v1/inquiry/plan", "summary": "Read the latest allocation plan and shortage lines for an inquiry sheet"},
+    {"method": "POST", "path": "/api/v1/inquiry/confirm", "summary": "Confirm pending allocations and deduct reserved inventory"},
+    {"method": "POST", "path": "/api/v1/inquiry/withdrawal", "summary": "Register a supplier withdrawal, invalidate pending holds, and recompute"},
+    {"method": "GET", "path": "/api/v1/inquiry/withdrawals", "summary": "List recorded supplier withdrawal events"},
 ]
 
 
@@ -94,6 +101,17 @@ class BearingRequestHandler(BaseHTTPRequestHandler):
                 traces = self.server.pipeline.audit.list_traces(limit=limit, lexicon_version=lexicon_ver)
                 self._send_json(HTTPStatus.OK, {"count": len(traces), "traces": traces})
                 return
+            if path == "/api/v1/inquiry/plan":
+                sheet_id = query.get("sheet_id", [""])[0]
+                if not sheet_id:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "sheet_id is required"})
+                    return
+                self._send_json(HTTPStatus.OK, self.server.pipeline.get_allocation(sheet_id).to_dict())
+                return
+            if path == "/api/v1/inquiry/withdrawals":
+                rows = self.server.pipeline.allocator.list_withdrawals()
+                self._send_json(HTTPStatus.OK, {"count": len(rows), "withdrawals": rows})
+                return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown route: {path}"})
         except Exception as exc:
             self._send_json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": str(exc)})
@@ -137,8 +155,59 @@ class BearingRequestHandler(BaseHTTPRequestHandler):
                 )
                 self._send_json(HTTPStatus.OK, receipt.to_dict())
                 return
+            if path == "/api/v1/inventory/sync":
+                inventory_rows = body.get("inventory", [])
+                if not isinstance(inventory_rows, list) or not inventory_rows:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "inventory list is required"})
+                    return
+                self._send_json(HTTPStatus.OK, self.server.pipeline.sync_inventory(inventory_rows))
+                return
+            if path == "/api/v1/inquiry/allocate":
+                sheet_id = str(body.get("sheet_id", "")).strip()
+                payload_lines = body.get("lines", [])
+                if not sheet_id:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "sheet_id is required"})
+                    return
+                if not isinstance(payload_lines, list) or not payload_lines:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "lines list is required"})
+                    return
+                plan = self.server.pipeline.allocate_sheet(
+                    sheet_id=sheet_id,
+                    payload_lines=payload_lines,
+                    full_rebuild=bool(body.get("full_rebuild", False)),
+                )
+                self._send_json(HTTPStatus.OK, plan.to_dict())
+                return
+            if path == "/api/v1/inquiry/confirm":
+                sheet_id = str(body.get("sheet_id", "")).strip()
+                if not sheet_id:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "sheet_id is required"})
+                    return
+                expected_revision = body.get("expected_revision")
+                plan = self.server.pipeline.confirm_allocation(
+                    sheet_id,
+                    expected_revision=int(expected_revision) if expected_revision is not None else None,
+                )
+                self._send_json(HTTPStatus.OK, plan.to_dict())
+                return
+            if path == "/api/v1/inquiry/withdrawal":
+                withdrawal_id = str(body.get("withdrawal_id", "")).strip()
+                sku_id = str(body.get("sku_id", "")).strip()
+                if not withdrawal_id or not sku_id:
+                    self._send_json(HTTPStatus.BAD_REQUEST, {"error": "withdrawal_id and sku_id are required"})
+                    return
+                receipt = self.server.pipeline.register_supplier_withdrawal(
+                    withdrawal_id=withdrawal_id,
+                    sku_id=sku_id,
+                    withdrawn_qty=int(body.get("withdrawn_qty", 1)),
+                    reason=str(body.get("reason", "")),
+                    sheet_id=str(body.get("sheet_id", "")),
+                    recompute=bool(body.get("recompute", True)),
+                )
+                self._send_json(HTTPStatus.OK, receipt.to_dict())
+                return
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown route: {path}"})
-        except (StaleRevisionError, OverlapConflictError) as exc:
+        except (StaleRevisionError, OverlapConflictError, StaleAllocationRevisionError) as exc:
             self._send_json(HTTPStatus.CONFLICT, {"error": str(exc)})
         except (RewriteCycleError, ValueError, KeyError, json.JSONDecodeError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})

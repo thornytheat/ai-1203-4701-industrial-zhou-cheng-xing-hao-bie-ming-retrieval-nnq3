@@ -1,0 +1,37 @@
+{
+  "sheet_id": "INQ-2026-1201",
+  "lines": [
+    {
+      "line_id": "L1",
+      "raw_query": "NU208E-TVP2-C3 高温窑炉",
+      "scene": "high_temp_kiln",
+      "required_bore_mm": 40.0,
+      "required_dynamic_kn": 54.0,
+      "quantity": 2
+    },
+    {
+      "line_id": "L2",
+      "raw_query": "36110P4 主轴精磨",
+      "scene": "spindle_precision",
+      "required_bore_mm": 50.0,
+      "required_dynamic_kn": 26.0,
+      "quantity": 1
+    },
+    {
+      "line_id": "L3",
+      "raw_query": "６２０５－２ＲＳＲ／Ｃ３ ⚙️",
+      "scene": "general_motor",
+      "required_bore_mm": 25.0,
+      "required_dynamic_kn": 14.0,
+      "quantity": 3
+    },
+    {
+      "line_id": "L4",
+      "raw_query": "53512/C3",
+      "scene": "general_motor",
+      "required_bore_mm": 60.0,
+      "required_dynamic_kn": 150.0,
+      "quantity": 2
+    }
+  ]
+}

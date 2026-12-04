@@ -62,6 +62,29 @@ def build_parser() -> argparse.ArgumentParser:
     p_serve.add_argument("--port", type=int, default=int(os.environ.get("BEARING_PORT", "8000")))
     p_serve.add_argument("--sample-dir", default=defaults["samples"])
 
+    p_inv = subparsers.add_parser("inventory-sync", help="Upsert on-hand stock levels from a JSON file")
+    p_inv.add_argument("--file", required=True, help="JSON file with an inventory list (sku_id, canonical_code, on_hand_qty)")
+
+    p_alloc = subparsers.add_parser("allocate", help="Compute a confirmable whole-sheet allocation plan")
+    p_alloc.add_argument("--sheet-id", required=True, help="Stable inquiry sheet identifier")
+    p_alloc.add_argument("--file", required=True, help="JSON file containing the inquiry line list")
+    p_alloc.add_argument("--full-rebuild", action="store_true", help="Force recomputing every line")
+
+    p_plan = subparsers.add_parser("allocation-plan", help="Read the latest allocation plan for a sheet")
+    p_plan.add_argument("--sheet-id", required=True)
+
+    p_confirm = subparsers.add_parser("confirm-allocation", help="Confirm pending allocations and deduct stock")
+    p_confirm.add_argument("--sheet-id", required=True)
+    p_confirm.add_argument("--expected-revision", type=int, default=None)
+
+    p_withdraw = subparsers.add_parser("withdrawal", help="Register a supplier withdrawal and recompute the sheet")
+    p_withdraw.add_argument("--withdrawal-id", required=True)
+    p_withdraw.add_argument("--sku-id", required=True)
+    p_withdraw.add_argument("--qty", type=int, required=True)
+    p_withdraw.add_argument("--reason", default="supplier late withdrawal")
+    p_withdraw.add_argument("--sheet-id", default="")
+    p_withdraw.add_argument("--no-recompute", action="store_true")
+
     return parser
 
 
@@ -133,6 +156,40 @@ def main(argv: Sequence[str] | None = None) -> int:
             pass
         finally:
             server.server_close()
+        return 0
+
+    if args.command == "inventory-sync":
+        payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
+        rows = payload["inventory"] if isinstance(payload, dict) else payload
+        print(json.dumps(pipeline.sync_inventory(rows), ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "allocate":
+        payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
+        lines = payload["lines"] if isinstance(payload, dict) else payload
+        plan = pipeline.allocate_sheet(args.sheet_id, lines, full_rebuild=args.full_rebuild)
+        print(json.dumps(plan.to_dict(), ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "allocation-plan":
+        print(json.dumps(pipeline.get_allocation(args.sheet_id).to_dict(), ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "confirm-allocation":
+        plan = pipeline.confirm_allocation(args.sheet_id, expected_revision=args.expected_revision)
+        print(json.dumps(plan.to_dict(), ensure_ascii=False, indent=2))
+        return 0
+
+    if args.command == "withdrawal":
+        receipt = pipeline.register_supplier_withdrawal(
+            withdrawal_id=args.withdrawal_id,
+            sku_id=args.sku_id,
+            withdrawn_qty=args.qty,
+            reason=args.reason,
+            sheet_id=args.sheet_id,
+            recompute=not args.no_recompute,
+        )
+        print(json.dumps(receipt.to_dict(), ensure_ascii=False, indent=2))
         return 0
 
     parser.error(f"Unsupported command: {args.command}")
